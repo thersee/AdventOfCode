@@ -1,4 +1,4 @@
-with open('15/input.txt') as f:
+with open('2023/15/input.txt') as f:
     lines = f.read().splitlines()
 
 line = lines[0]
