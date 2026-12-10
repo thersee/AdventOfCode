@@ -1,5 +1,7 @@
 import copy
 import sys
+from functools import cache
+import time
 
 sys.setrecursionlimit(20000000)
 
@@ -33,6 +35,7 @@ blockedRight = ["#", "J", "7", "|"]
 
 
 def findPart(row, col, newKnown):
+    # print(row, col, newKnown)
     connAbove = newKnown[(row - 1, col)] in openDown
     connUnder = newKnown[(row + 1, col)] in openUp
     connLeft = newKnown[(row, col - 1)] in openRight
@@ -48,6 +51,7 @@ def findPart(row, col, newKnown):
     if connLeft and connUnder:
         return "7"
     if connRight and connUnder:
+        # print(1)
         return "F"
 
     blockAbove = newKnown[(row - 1, col)] in blockedDown
@@ -62,6 +66,7 @@ def findPart(row, col, newKnown):
     if blockAbove and blockRight:
         return "7"
     if blockAbove and blockLeft:
+        # print(2)
         return "F"
     if blockRight and blockLeft:
         return "|"
@@ -90,9 +95,11 @@ def findPart(row, col, newKnown):
         if blockUnder and blockLeft:
             return "L"
         if blockAbove and blockLeft:
+            # print(3)
             return "F"
     if connUnder:
         if blockLeft and blockAbove:
+            # print(4)
             return "F"
         if blockLeft and blockRight:
             return "|"
@@ -116,7 +123,6 @@ def solve(known1):
 
 
 known = solve(known)
-# print(known)
 
 
 def printMap(iknown):
@@ -129,9 +135,13 @@ def printMap(iknown):
     print("#" * 10)
 
 
+# printMap(known)
+
+
 def findPossible(row, col, newKnown):
     suggestion = findPart(row, col, newKnown)
     if suggestion != ".":
+        # print("suggestion", suggestion)
         return [suggestion]
     possible = []
     connAbove = newKnown[(row - 1, col)] in openDown
@@ -217,6 +227,107 @@ def getNextCoord(row, col, dir):
         return (row + 1, col)
 
 
+def follow(row, col, lastDir, knownM, visited):
+    # print(row, col, knownM)
+    if (row, col) in visited:
+        return [True, visited]
+
+    s = knownM[(row, col)]
+    if s == ".":
+        return [False, visited]
+    visited.add((row, col))
+    if s == "F":
+        if lastDir == "u":
+            return follow(row, col + 1, "r", knownM, visited)
+        else:
+            return follow(row + 1, col, "d", knownM, visited)
+    if s == "7":
+        if lastDir == "u":
+            return follow(row, col - 1, "l", knownM, visited)
+        else:
+            return follow(row + 1, col, "d", knownM, visited)
+    if s == "L":
+        if lastDir == "d":
+            return follow(row, col + 1, "r", knownM, visited)
+        else:
+            return follow(row - 1, col, "u", knownM, visited)
+    if s == "J":
+        if lastDir == "d":
+            return follow(row, col - 1, "l", knownM, visited)
+        else:
+            return follow(row - 1, col, "u", knownM, visited)
+    if s == "-":
+        if lastDir == "r":
+            return follow(row, col + 1, "r", knownM, visited)
+        else:
+            return follow(row, col - 1, "l", knownM, visited)
+    if s == "|":
+        if lastDir == "u":
+            return follow(row - 1, col, "u", knownM, visited)
+        else:
+            return follow(row + 1, col, "d", knownM, visited)
+
+
+def traverse(row, col, knownM):
+    s = knownM[(row, col)]
+    # print(row, col, s)
+    if s == "F":
+        res1 = follow(row, col + 1, "r", knownM, set())
+        if res1[0] == True:
+            return res1
+        else:
+            res2 = follow(row + 1, col, "d", knownM, set())
+            return res2[0], res1[1].union(res2[1])
+    elif s == "7":
+        res1 = follow(row, col - 1, "l", knownM, set())
+        if res1[0] == True:
+            return res1
+        else:
+            res2 = follow(row + 1, col, "d", knownM, set())
+            return res2[0], res1[1].union(res2[1])
+    elif s == "L":
+        res1 = follow(row - 1, col, "u", knownM, set())
+        if res1[0] == True:
+            return res1
+        else:
+            res2 = follow(row, col + 1, "r", knownM, set())
+            return res2[0], res1[1].union(res2[1])
+    elif s == "J":
+        res1 = follow(row - 1, col, "u", knownM, set())
+        if res1[0] == True:
+            return res1
+        else:
+            res2 = follow(row, col - 1, "l", knownM, set())
+            return res2[0], res1[1].union(res2[1])
+    elif s == "-":
+        res1 = follow(row, col - 1, "l", knownM, set())
+        if res1[0] == True:
+            return res1
+        else:
+            res2 = follow(row, col + 1, "r", knownM, set())
+            return res2[0], res1[1].union(res2[1])
+    elif s == "|":
+        res1 = follow(row - 1, col, "u", knownM, set())
+        if res1[0] == True:
+            return res1
+        else:
+            res2 = follow(row + 1, col, "d", knownM, set())
+            return res2[0], res1[1].union(res2[1])
+
+
+def findCircles(knownM):
+    visited = set()
+    for row in range(len(lines)):
+        for col in range(len(lines[0])):
+            if (row, col) not in visited and knownM[(row, col)] not in [".", "#"]:
+                loop, v = traverse(row, col, knownM)
+                if loop:
+                    return True, v
+                else:
+                    visited = visited.union(v)
+    return False, visited
+
+
 startR = 0  # 1
 startC = 0  # 1
 startDir = "d"  # "u"
@@ -224,10 +335,16 @@ newKnown = copy.deepcopy(known)
 lengthTraversed = 0
 
 
-def findNext(newKnown, currRow, currCol, dir, lengthTraversed):
-    if currRow == startR and currCol == startC and lengthTraversed != 0:
-        # print("loooop", lengthTraversed)
-        return lengthTraversed == targetLength, newKnown
+def findNext(newKnown, currRow, currCol, dir):
+    # now = time.time()
+    [circle, visited] = findCircles(newKnown)
+    # print(now - time.time())
+    if circle:
+        if len(visited) == targetLength:
+            return True, newKnown
+        else:
+            print("found loop", len(visited))
+            return False, {}
     next = []
     if newKnown[(currRow, currCol)] != ".":
         next = [newKnown[(currRow, currCol)]]
@@ -247,24 +364,58 @@ def findNext(newKnown, currRow, currCol, dir, lengthTraversed):
         (nextRow, nextCol) = getNextCoord(currRow, currCol, nextDir)
         # print("next", n, nextDir, nextRow, nextCol)
         # printMap(newNewKnown)
-        possible, newKnown1 = findNext(
-            newNewKnown, nextRow, nextCol, nextDir, lengthTraversed + 1
-        )
+        possible, newKnown1 = findNext(newNewKnown, nextRow, nextCol, nextDir)
         if possible:
             return possible, newKnown1
     # print("wrong")
     return False, {}
 
 
-res = findNext(newKnown, startR, startC, startDir, 0)
+printMap(newKnown)
+found = 1
+while found > 0:
+    print(found)
+    found = 0
+    for r in range(len(lines)):
+        for c in range(len(lines[0])):
+            if newKnown[(r, c)] == ".":
+                candidates = findPossible(r, c, newKnown)
+                print(candidates, r, c)
+                if len(candidates) == 1 and candidates[0] != ".":
+                    newKnown[(r, c)] = candidates[0]
+                if len(candidates) == 2:
+                    newNewKnown = copy.deepcopy(newKnown)
+                    newNewKnown[(r, c)] = candidates[0]
+                    newNewKnown = solve(newNewKnown)
+                    [circle, visited] = findCircles(newNewKnown)
+                    if circle:
+                        found += 1
+                        newKnown[(r, c)] = candidates[1]
+                        newKnown = solve(newKnown)
+                        continue
+                    newNewKnown = copy.deepcopy(newKnown)
+                    newNewKnown[(r, c)] = candidates[1]
+                    newNewKnown = solve(newNewKnown)
+                    [circle, visited] = findCircles(newNewKnown)
+                    if circle:
+                        found += 1
+                        newKnown[(r, c)] = candidates[0]
+                        newKnown = solve(newKnown)
+                        continue
+                    newKnown[(r, c)] = "."
+
+
+printMap(newKnown)
+# res = findNext(newKnown, startR, startC, startDir)
+# print(res)
 # printMap(res[1])
 
 cost = {"|": 2, "-": 3, "F": 5, "7": 7, "L": 11, "J": 13}
 printTime = 0
 for row in range(len(lines)):
     for col in range(len(lines[0])):
-        if res[1][(row, col)] in [".", "#"]:
+        if newKnown[(row, col)] in [".", "#"]:
             continue
-        printTime += (1 + row + col * 1000) * cost[res[1][(row, col)]]
+        printTime += (1 + row + col * 1000) * cost[newKnown[(row, col)]]
 
 print(printTime)
